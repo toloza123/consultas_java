@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragmentos/layout :: layout(~{::title}, ~{::section})}">
+<head><title>Administración de Usuarios</title></head>
+<body>
+<section th:fragment="contenido">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-0">
+                <i class="bi bi-shield-lock text-warning me-2"></i>Administración de Usuarios
+            </h4>
+            <p class="text-muted small mb-0">Gestión de usuarios del sistema</p>
+        </div>
+        <button class="btn btn-warning btn-sm" data-bs-toggle="collapse" data-bs-target="#formNuevoUsuario">
+            <i class="bi bi-person-plus me-1"></i>Nuevo usuario
+        </button>
+    </div>
+
+    <!-- Alertas -->
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible py-2">
+        <i class="bi bi-check-circle me-1"></i><span th:text="${mensajeExito}"></span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible py-2">
+        <i class="bi bi-exclamation-triangle me-1"></i><span th:text="${mensajeError}"></span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Formulario nuevo usuario -->
+    <div class="collapse mb-4" id="formNuevoUsuario">
+        <div class="card border-warning">
+            <div class="card-header bg-warning text-dark py-2 fw-semibold">
+                <i class="bi bi-person-plus me-1"></i>Registrar nuevo usuario
+            </div>
+            <div class="card-body p-4">
+                <form th:action="@{/admin/usuarios/nuevo}" method="post">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium text-secondary">Nombre completo *</label>
+                            <input type="text" name="nombre" class="form-control"
+                                   placeholder="Nombre del usuario" required/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium text-secondary">Correo electrónico *</label>
+                            <input type="email" name="correo" class="form-control"
+                                   placeholder="correo@ejemplo.com" required/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium text-secondary">Contraseña *</label>
+                            <input type="password" name="contrasena" class="form-control"
+                                   placeholder="Mínimo 6 caracteres" minlength="6" required/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium text-secondary">Rol *</label>
+                            <select name="rol" id="rolSelect" class="form-select" required
+                                    onchange="toggleCamposMedico(this.value)">
+                                <option value="ROLE_PACIENTE">Paciente</option>
+                                <option value="ROLE_MEDICO">Médico</option>
+                                <option value="ROLE_ADMIN">Administrador</option>
+                            </select>
+                        </div>
+
+                        <!-- Campos extra solo para ROLE_MEDICO -->
+                        <div id="camposMedico" class="col-12" style="display:none">
+                            <div class="border rounded-3 p-3 bg-light">
+                                <p class="small fw-semibold text-primary mb-3">
+                                    <i class="bi bi-person-badge me-1"></i>Datos del médico
+                                </p>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-medium text-secondary">Especialidad</label>
+                                        <input type="text" name="especialidad" class="form-control"
+                                               placeholder="ej: Cardiología"/>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-medium text-secondary">Teléfono</label>
+                                        <input type="text" name="telefono" class="form-control"
+                                               placeholder="ej: 3001234567"/>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-medium text-secondary">Horario inicio</label>
+                                        <input type="time" name="horarioInicio" class="form-control" value="08:00"/>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-medium text-secondary">Horario fin</label>
+                                        <input type="time" name="horarioFin" class="form-control" value="17:00"/>
+                                    </div>
+                                    <div class="col-12">
+                                        <p class="small text-muted mb-0">
+                                            <i class="bi bi-info-circle me-1"></i>
+                                            El médico podrá iniciar sesión con el correo y contraseña ingresados arriba.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 d-flex gap-2">
+                            <button type="submit" class="btn btn-warning">
+                                <i class="bi bi-save me-1"></i>Registrar usuario
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary"
+                                    data-bs-toggle="collapse" data-bs-target="#formNuevoUsuario">
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de usuarios -->
+    <div class="card">
+        <div class="card-header bg-warning text-dark py-2">
+            <i class="bi bi-people-fill me-1"></i>Usuarios registrados
+            <span class="badge bg-dark ms-1" th:text="${usuarios.size()}">0</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Nombre</th>
+                            <th>Correo</th>
+                            <th>Rol</th>
+                            <th>Estado</th>
+                            <th>Registro</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="u, i : ${usuarios}">
+                            <td class="text-muted small" th:text="${i.count}"></td>
+                            <td class="fw-medium small" th:text="${u.nombre}"></td>
+                            <td class="small text-muted" th:text="${u.correo}"></td>
+                            <td>
+                                <span th:class="${u.rol == 'ROLE_ADMIN'} ? 'badge bg-danger' :
+                                               (${u.rol == 'ROLE_MEDICO'} ? 'badge bg-info text-dark' : 'badge bg-primary')"
+                                      th:text="${u.rol.replace('ROLE_','')}"></span>
+                            </td>
+                            <td>
+                                <span th:class="${u.activo} ? 'badge bg-success' : 'badge bg-secondary'"
+                                      th:text="${u.activo} ? 'Activo' : 'Inactivo'"></span>
+                            </td>
+                            <td class="small text-muted"
+                                th:text="${u.fechaRegistro != null} ? ${#temporals.format(u.fechaRegistro,'dd/MM/yyyy')} : '-'">
+                            </td>
+                            <td class="text-center">
+                                <form th:action="@{/admin/usuarios/toggle/{id}(id=${u.id})}"
+                                      method="post" class="d-inline">
+                                    <button type="submit"
+                                            th:class="${u.activo} ? 'btn btn-outline-warning btn-sm me-1' : 'btn btn-outline-success btn-sm me-1'"
+                                            th:title="${u.activo} ? 'Desactivar' : 'Activar'">
+                                        <i th:class="${u.activo} ? 'bi bi-toggle-on' : 'bi bi-toggle-off'"></i>
+                                    </button>
+                                </form>
+                                <form th:action="@{/admin/usuarios/eliminar/{id}(id=${u.id})}"
+                                      method="post" class="d-inline"
+                                      onsubmit="return confirm('¿Eliminar permanentemente este usuario?')">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm"
+                                            th:disabled="${u.correo == #authentication.name}">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleCamposMedico(rol) {
+            document.getElementById('camposMedico').style.display =
+                rol === 'ROLE_MEDICO' ? 'block' : 'none';
+        }
+    </script>
+
+</section>
+</body>
+</html>

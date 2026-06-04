@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragmentos/layout :: layout(~{::title}, ~{::section})}">
+<head><title>Gestión de Médicos - Consultas Médicas</title></head>
+<body>
+<section th:fragment="contenido">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-0">
+                <i class="bi bi-person-badge text-primary me-2"></i>Gestión de Médicos
+            </h4>
+            <p class="text-muted small mb-0">Administre el equipo médico del sistema</p>
+        </div>
+<!-- Nuevo médico se gestiona desde Administración > Usuarios -->
+    </div>
+
+    <!-- Alertas -->
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible py-2">
+        <i class="bi bi-check-circle me-1"></i><span th:text="${mensajeExito}"></span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible py-2">
+        <i class="bi bi-exclamation-triangle me-1"></i><span th:text="${mensajeError}"></span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Formulario nuevo médico (solo ADMIN) -->
+    <div sec:authorize="hasRole('ADMIN')" class="collapse mb-4" id="formNuevo">
+        <div class="card border-primary">
+            <div class="card-header bg-primary text-white py-2">
+                <i class="bi bi-person-plus me-1"></i>Registrar nuevo médico
+            </div>
+            <div class="card-body p-4">
+                <form th:action="@{/admin/medicos/nuevo}" method="post">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium text-secondary">Nombre completo *</label>
+                            <input type="text" name="nombre" class="form-control"
+                                   placeholder="Dr. Juan Pérez" required/>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium text-secondary">Especialidad *</label>
+                            <input type="text" name="especialidad" class="form-control"
+                                   placeholder="Cardiología" required/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium text-secondary">Teléfono</label>
+                            <input type="text" name="telefono" class="form-control" placeholder="3001234567"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium text-secondary">
+                                Correo <span class="text-muted fw-normal">(para iniciar sesión)</span>
+                            </label>
+                            <input type="email" name="correo" class="form-control" placeholder="medico@clinica.com"/>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium text-secondary">
+                                Contraseña <span class="text-muted fw-normal">(por defecto: medico123)</span>
+                            </label>
+                            <input type="password" name="contrasena" class="form-control"
+                                   placeholder="Dejar vacío = medico123"/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-medium text-secondary">Horario inicio</label>
+                            <input type="time" name="horarioInicio" class="form-control"/>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-medium text-secondary">Horario fin</label>
+                            <input type="time" name="horarioFin" class="form-control"/>
+                        </div>
+                        <div class="col-12">
+                            <div class="alert alert-info py-2 small mb-0">
+                                <i class="bi bi-info-circle me-1"></i>
+                                Si ingresa un correo, se creará automáticamente un usuario con rol <strong>Médico</strong>
+                                para que pueda iniciar sesión en el sistema.
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save me-1"></i>Guardar médico
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary ms-2"
+                                    data-bs-toggle="collapse" data-bs-target="#formNuevo">
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de médicos -->
+    <div class="card">
+        <div class="card-header bg-dark text-white py-2">
+            <i class="bi bi-people-fill me-1"></i>Médicos registrados
+            <span class="badge bg-white text-dark ms-1" th:text="${medicos.size()}">0</span>
+        </div>
+        <div class="card-body p-0">
+            <div th:if="${medicos.empty}" class="text-center text-muted py-5">
+                <i class="bi bi-person-badge fs-1 d-block mb-2"></i>No hay médicos registrados.
+            </div>
+            <div th:unless="${medicos.empty}" class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Nombre</th>
+                            <th>Especialidad</th>
+                            <th>Teléfono</th>
+                            <th>Correo</th>
+                            <th>Horario</th>
+                            <th>Estado</th>
+                            <th sec:authorize="hasRole('ADMIN')" class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="m, i : ${medicos}">
+                            <td class="text-muted small" th:text="${i.count}"></td>
+                            <td class="fw-medium small" th:text="${m.nombre}"></td>
+                            <td>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle"
+                                      th:text="${m.especialidad}"></span>
+                            </td>
+                            <td class="small text-muted" th:text="${m.telefono ?: '-'}"></td>
+                            <td class="small text-muted" th:text="${m.correo ?: '-'}"></td>
+                            <td class="small">
+                                <span th:if="${m.horarioInicio != null}"
+                                      th:text="${m.horarioInicio + ' - ' + m.horarioFin}"></span>
+                                <span th:unless="${m.horarioInicio != null}" class="text-muted">-</span>
+                            </td>
+                            <td>
+                                <span th:class="${m.activo} ? 'badge bg-success' : 'badge bg-secondary'"
+                                      th:text="${m.activo} ? 'Activo' : 'Inactivo'"></span>
+                            </td>
+                            <td sec:authorize="hasRole('ADMIN')" class="text-center">
+                                <!-- Modal editar -->
+                                <button type="button" class="btn btn-outline-secondary btn-sm me-1"
+                                        data-bs-toggle="modal"
+                                        th:attr="data-bs-target='#modalEditar' + ${m.id}">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <!-- Toggle activo -->
+                                <form th:action="@{/admin/medicos/toggle/{id}(id=${m.id})}"
+                                      method="post" class="d-inline">
+                                    <button type="submit"
+                                            th:class="${m.activo} ? 'btn btn-outline-warning btn-sm me-1' : 'btn btn-outline-success btn-sm me-1'">
+                                        <i th:class="${m.activo} ? 'bi bi-toggle-on' : 'bi bi-toggle-off'"></i>
+                                    </button>
+                                </form>
+                                <!-- Eliminar -->
+                                <form th:action="@{/admin/medicos/eliminar/{id}(id=${m.id})}"
+                                      method="post" class="d-inline"
+                                      onsubmit="return confirm('¿Eliminar este médico?')">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modales de edición (uno por médico, solo ADMIN) -->
+    <div sec:authorize="hasRole('ADMIN')">
+        <div th:each="m : ${medicos}"
+             class="modal fade" th:id="'modalEditar' + ${m.id}"
+             tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header bg-secondary text-white">
+                        <h5 class="modal-title">
+                            <i class="bi bi-pencil-square me-1"></i>Editar médico
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white"
+                                data-bs-dismiss="modal"></button>
+                    </div>
+                    <form th:action="@{/admin/medicos/editar/{id}(id=${m.id})}" method="post">
+                        <div class="modal-body">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label small fw-medium text-secondary">Nombre *</label>
+                                    <input type="text" name="nombre" class="form-control"
+                                           th:value="${m.nombre}" required/>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-medium text-secondary">Especialidad *</label>
+                                    <input type="text" name="especialidad" class="form-control"
+                                           th:value="${m.especialidad}" required/>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-medium text-secondary">Teléfono</label>
+                                    <input type="text" name="telefono" class="form-control"
+                                           th:value="${m.telefono}"/>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-medium text-secondary">Correo</label>
+                                    <input type="email" name="correo" class="form-control"
+                                           th:value="${m.correo}"/>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-medium text-secondary">Horario inicio</label>
+                                    <input type="time" name="horarioInicio" class="form-control"
+                                           th:value="${m.horarioInicio}"/>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-medium text-secondary">Horario fin</label>
+                                    <input type="time" name="horarioFin" class="form-control"
+                                           th:value="${m.horarioFin}"/>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary"
+                                    data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save me-1"></i>Guardar cambios
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</section>
+</body>
+</html>

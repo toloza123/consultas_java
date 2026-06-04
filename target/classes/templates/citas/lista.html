@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragmentos/layout :: layout(~{::title}, ~{::section})}">
+<head><title>Citas Médicas</title></head>
+<body>
+<section th:fragment="contenido">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-0">
+                <i class="bi bi-calendar-check text-primary me-2"></i>
+                <span th:text="${usuarioActual?.rol == 'ROLE_PACIENTE'} ? 'Mis citas' : (${usuarioActual?.rol == 'ROLE_MEDICO'} ? 'Mis citas asignadas' : 'Todas las citas')">Citas</span>
+            </h4>
+            <p class="text-muted small mb-0">
+                <span th:if="${usuarioActual?.rol == 'ROLE_MEDICO'}">Solo se muestran las citas asignadas a usted</span>
+                <span th:if="${usuarioActual?.rol == 'ROLE_ADMIN'}">Vista del administrador — todas las citas del sistema</span>
+                <span th:if="${usuarioActual?.rol == 'ROLE_PACIENTE'}">Sus citas agendadas</span>
+            </p>
+        </div>
+        <a th:if="${usuarioActual?.rol == 'ROLE_PACIENTE'}"
+           th:href="@{/citas/nueva}" class="btn btn-primary btn-sm">
+            <i class="bi bi-calendar-plus me-1"></i>Nueva cita
+        </a>
+    </div>
+
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible py-2">
+        <i class="bi bi-check-circle me-1"></i><span th:text="${mensajeExito}"></span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible py-2">
+        <i class="bi bi-exclamation-triangle me-1"></i><span th:text="${mensajeError}"></span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="card">
+        <div class="card-header bg-primary text-white py-2">
+            <i class="bi bi-list-ul me-1"></i>Listado de citas
+            <span class="badge bg-white text-primary ms-1" th:text="${citas.size()}">0</span>
+        </div>
+        <div class="card-body p-0">
+            <div th:if="${citas.empty}" class="text-center text-muted py-5">
+                <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+                No hay citas registradas.
+                <a th:if="${usuarioActual?.rol == 'ROLE_PACIENTE'}"
+                   th:href="@{/citas/nueva}" class="d-block mt-2 text-primary">
+                    Agendar una cita
+                </a>
+            </div>
+            <div th:unless="${citas.empty}" class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th th:if="${usuarioActual?.rol != 'ROLE_PACIENTE'}">Paciente</th>
+                            <th>Fecha y hora</th>
+                            <th>Médico</th>
+                            <th>Especialidad</th>
+                            <th>Estado</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="cita, i : ${citas}"
+                            th:classappend="${cita.tomada} ? 'table-light text-muted' : ''">
+                            <td class="text-muted small" th:text="${i.count}"></td>
+                            <td th:if="${usuarioActual?.rol != 'ROLE_PACIENTE'}"
+                                class="small fw-medium" th:text="${cita.usuario.nombre}"></td>
+                            <td class="small">
+                                <i class="bi bi-clock text-primary me-1"></i>
+                                <span th:text="${#temporals.format(cita.fecha,'dd/MM/yyyy HH:mm')}"></span>
+                            </td>
+                            <td class="small fw-medium" th:text="${cita.medico?.nombre ?: '-'}"></td>
+                            <td>
+                                <span class="badge bg-info text-dark"
+                                      th:text="${cita.medico?.especialidad ?: '-'}"></span>
+                            </td>
+                            <td>
+                                <span th:if="${cita.tomada}" class="badge bg-success">
+                                    <i class="bi bi-check-circle me-1"></i>Tomada
+                                </span>
+                                <span th:unless="${cita.tomada}" class="badge bg-warning text-dark">
+                                    <i class="bi bi-clock me-1"></i>Pendiente
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <!-- MÉDICO: registrar biométricas (modal) + terminar cita -->
+                                <th:block th:if="${usuarioActual?.rol == 'ROLE_MEDICO'}">
+                                    <button type="button"
+                                            class="btn btn-success btn-sm me-1"
+                                            th:attr="data-bs-toggle='modal',data-bs-target='#modalBiometrica',
+                                                     data-paciente-id=${cita.usuario.id},
+                                                     data-paciente-nombre=${cita.usuario.nombre},
+                                                     data-cita-id=${cita.id}"
+                                            title="Registrar lecturas biométricas">
+                                        <i class="bi bi-activity me-1"></i>Agregar lectura
+                                    </button>
+                                    <form th:unless="${cita.tomada}"
+                                          th:action="@{/citas/terminar/{id}(id=${cita.id})}"
+                                          method="post" class="d-inline"
+                                          onsubmit="return confirm('¿Marcar esta cita como tomada?')">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                                title="Terminar cita">
+                                            <i class="bi bi-check2-circle me-1"></i>Terminar cita
+                                        </button>
+                                    </form>
+                                </th:block>
+                                <!-- PACIENTE: editar y eliminar -->
+                                <th:block th:if="${usuarioActual?.rol == 'ROLE_PACIENTE'}">
+                                    <a th:unless="${cita.tomada}"
+                                       th:href="@{/citas/editar/{id}(id=${cita.id})}"
+                                       class="btn btn-outline-secondary btn-sm me-1">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form th:unless="${cita.tomada}"
+                                          th:action="@{/citas/eliminar/{id}(id=${cita.id})}"
+                                          method="post" class="d-inline"
+                                          onsubmit="return confirm('¿Eliminar esta cita?')">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                    <span th:if="${cita.tomada}" class="text-muted small">Cita finalizada</span>
+                                </th:block>
+                                <!-- ADMIN: solo visualiza -->
+                                <span th:if="${usuarioActual?.rol == 'ROLE_ADMIN'}"
+                                      class="text-muted small">Solo lectura</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         MODAL FORMULARIO BIOMÉTRICO — con observación por campo
+    ============================================================ -->
+    <div th:if="${usuarioActual?.rol == 'ROLE_MEDICO'}"
+         class="modal fade" id="modalBiometrica" tabindex="-1"
+         aria-labelledby="modalBiometricaLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title" id="modalBiometricaLabel">
+                        <i class="bi bi-activity me-2"></i>Registrar biométricas —
+                        <span id="nombrePacienteModal" class="fw-bold"></span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form th:action="@{/historial/nueva-completa}" method="post">
+                    <input type="hidden" name="pacienteId" id="pacienteIdModal"/>
+                    <input type="hidden" name="redirectUrl" value="/citas"/>
+                    <div class="modal-body p-4">
+                        <p class="text-muted small mb-4">
+                            Complete los campos que correspondan a la consulta. Los campos vacíos no se registrarán.
+                            Puede agregar una observación específica debajo de cada lectura.
+                        </p>
+
+                        <div class="row g-4">
+
+                            <!-- Presión arterial -->
+                            <div class="col-md-6">
+                                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                                    <label class="form-label fw-semibold small text-secondary mb-2">
+                                        <i class="bi bi-heart-pulse text-danger me-1"></i>Presión arterial
+                                    </label>
+                                    <div class="input-group mb-2">
+                                        <input type="text" class="form-control" name="presionArterial"
+                                               placeholder="ej: 120/80"/>
+                                        <span class="input-group-text small">mmHg</span>
+                                    </div>
+                                    <textarea class="form-control form-control-sm" name="notaPresionArterial"
+                                              rows="1" placeholder="Observación sobre la presión arterial..."></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Frecuencia cardíaca -->
+                            <div class="col-md-6">
+                                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                                    <label class="form-label fw-semibold small text-secondary mb-2">
+                                        <i class="bi bi-heart text-danger me-1"></i>Frecuencia cardíaca
+                                    </label>
+                                    <div class="input-group mb-2">
+                                        <input type="number" class="form-control" name="frecuenciaCardiaca"
+                                               placeholder="ej: 72" min="20" max="300"/>
+                                        <span class="input-group-text small">bpm</span>
+                                    </div>
+                                    <textarea class="form-control form-control-sm" name="notaFrecuenciaCardiaca"
+                                              rows="1" placeholder="Observación sobre la frecuencia cardíaca..."></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Temperatura corporal -->
+                            <div class="col-md-6">
+                                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                                    <label class="form-label fw-semibold small text-secondary mb-2">
+                                        <i class="bi bi-thermometer-half text-warning me-1"></i>Temperatura corporal
+                                    </label>
+                                    <div class="input-group mb-2">
+                                        <input type="number" class="form-control" name="temperatura"
+                                               placeholder="ej: 36.5" step="0.1" min="30" max="45"/>
+                                        <span class="input-group-text small">°C</span>
+                                    </div>
+                                    <textarea class="form-control form-control-sm" name="notaTemperatura"
+                                              rows="1" placeholder="Observación sobre la temperatura..."></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Glucosa en sangre -->
+                            <div class="col-md-6">
+                                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                                    <label class="form-label fw-semibold small text-secondary mb-2">
+                                        <i class="bi bi-droplet text-primary me-1"></i>Glucosa en sangre
+                                    </label>
+                                    <div class="input-group mb-2">
+                                        <input type="number" class="form-control" name="glucosa"
+                                               placeholder="ej: 95" min="20" max="600"/>
+                                        <span class="input-group-text small">mg/dL</span>
+                                    </div>
+                                    <textarea class="form-control form-control-sm" name="notaGlucosa"
+                                              rows="1" placeholder="Observación sobre la glucosa en sangre..."></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Saturación de oxígeno -->
+                            <div class="col-md-4">
+                                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                                    <label class="form-label fw-semibold small text-secondary mb-2">
+                                        <i class="bi bi-lungs text-info me-1"></i>Saturación de oxígeno
+                                    </label>
+                                    <div class="input-group mb-2">
+                                        <input type="number" class="form-control" name="saturacionOxigeno"
+                                               placeholder="ej: 98" min="50" max="100"/>
+                                        <span class="input-group-text small">%</span>
+                                    </div>
+                                    <textarea class="form-control form-control-sm" name="notaSaturacionOxigeno"
+                                              rows="1" placeholder="Observación sobre la saturación..."></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Peso -->
+                            <div class="col-md-4">
+                                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                                    <label class="form-label fw-semibold small text-secondary mb-2">
+                                        <i class="bi bi-person-fill text-secondary me-1"></i>Peso
+                                    </label>
+                                    <div class="input-group mb-2">
+                                        <input type="number" class="form-control" name="peso"
+                                               placeholder="ej: 70" step="0.1" min="1" max="300"/>
+                                        <span class="input-group-text small">kg</span>
+                                    </div>
+                                    <textarea class="form-control form-control-sm" name="notaPeso"
+                                              rows="1" placeholder="Observación sobre el peso..."></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Talla -->
+                            <div class="col-md-4">
+                                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                                    <label class="form-label fw-semibold small text-secondary mb-2">
+                                        <i class="bi bi-arrows-vertical text-secondary me-1"></i>Talla
+                                    </label>
+                                    <div class="input-group mb-2">
+                                        <input type="number" class="form-control" name="talla"
+                                               placeholder="ej: 170" min="30" max="250"/>
+                                        <span class="input-group-text small">cm</span>
+                                    </div>
+                                    <textarea class="form-control form-control-sm" name="notaTalla"
+                                              rows="1" placeholder="Observación sobre la talla..."></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Observaciones generales -->
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small text-secondary mb-2">
+                                    <i class="bi bi-journal-text text-secondary me-1"></i>Notas / Observaciones generales de la consulta
+                                </label>
+                                <textarea class="form-control" name="notasGenerales" rows="1"
+                                          placeholder="Observaciones clínicas, síntomas o indicaciones generales..."></textarea>
+                            </div>
+
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-save me-1"></i>Guardar biométricas
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var modalEl = document.getElementById('modalBiometrica');
+        if (modalEl) {
+            modalEl.addEventListener('show.bs.modal', function (event) {
+                var btn = event.relatedTarget;
+                document.getElementById('pacienteIdModal').value = btn.getAttribute('data-paciente-id');
+                document.getElementById('nombrePacienteModal').textContent = btn.getAttribute('data-paciente-nombre');
+            });
+        }
+    </script>
+
+</section>
+</body>
+</html>

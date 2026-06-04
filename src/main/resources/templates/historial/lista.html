@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragmentos/layout :: layout(~{::title}, ~{::section})}">
+<head><title>Historial Médico - Consultas Médicas</title></head>
+<body>
+<section th:fragment="contenido">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-0">
+                <i class="bi bi-file-medical text-success me-2"></i>Historial Clínico
+            </h4>
+            <p class="text-muted small mb-0">
+                Paciente: <strong th:text="${paciente?.nombre ?: 'Sin nombre'}"></strong>
+            </p>
+        </div>
+        <button th:if="${esMedicoOAdmin}" class="btn btn-success btn-sm"
+                data-bs-toggle="collapse" data-bs-target="#formNueva">
+            <i class="bi bi-plus-circle me-1"></i>Registrar lecturas
+        </button>
+    </div>
+
+    <div th:unless="${esMedicoOAdmin}" class="alert alert-info py-2 mb-3">
+        <i class="bi bi-info-circle me-1"></i>
+        Solo su médico tratante puede registrar o modificar lecturas en su historial.
+    </div>
+
+    <!-- Selector de paciente para médico/admin -->
+    <div th:if="${esMedicoOAdmin and pacientes != null}" class="card mb-4">
+        <div class="card-body py-2 px-3">
+            <form method="get" th:action="@{/historial}" class="d-flex align-items-center gap-3">
+                <label class="form-label mb-0 small fw-medium text-secondary">Ver historial de paciente:</label>
+                <select name="pacienteId" class="form-select form-select-sm w-auto"
+                        onchange="this.form.submit()">
+                    <option value="">-- Seleccione paciente --</option>
+                    <option th:each="p : ${pacientes}"
+                            th:value="${p.id}" th:text="${p.nombre + ' (' + p.correo + ')'}"
+                            th:selected="${p.id == paciente?.id}">
+                    </option>
+                </select>
+            </form>
+        </div>
+    </div>
+
+    <!-- Alertas flash -->
+    <div th:if="${mensajeExito}" class="alert alert-success alert-dismissible py-2">
+        <i class="bi bi-check-circle me-1"></i><span th:text="${mensajeExito}"></span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${mensajeError}" class="alert alert-danger alert-dismissible py-2">
+        <i class="bi bi-exclamation-triangle me-1"></i><span th:text="${mensajeError}"></span>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- ============================================================
+         FORMULARIO DE REGISTRO - con nota por campo
+    ============================================================ -->
+    <div th:if="${esMedicoOAdmin}" class="collapse mb-4" id="formNueva">
+        <div class="card shadow-sm">
+            <div class="card-header bg-success text-white py-2">
+                <i class="bi bi-activity me-1"></i>Registrar biométricas del paciente
+            </div>
+            <div class="card-body p-4">
+                <form th:action="@{/historial/nueva-completa}" method="post">
+                    <input type="hidden" name="pacienteId" th:value="${paciente?.id}"/>
+                    <div class="row g-4">
+
+                        <!-- Presion arterial -->
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100">
+                                <label class="form-label fw-semibold small text-secondary">
+                                    <i class="bi bi-heart-pulse text-danger me-1"></i>Presión arterial
+                                </label>
+                                <div class="input-group mb-2">
+                                    <input type="text" class="form-control" name="presionArterial" placeholder="ej: 120/80"/>
+                                    <span class="input-group-text small">mmHg</span>
+                                </div>
+                                <textarea class="form-control form-control-sm" name="notaPresionArterial" rows="2"
+                                          placeholder="Comentario sobre la presión arterial..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Frecuencia cardiaca -->
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100">
+                                <label class="form-label fw-semibold small text-secondary">
+                                    <i class="bi bi-heart text-danger me-1"></i>Frecuencia cardíaca
+                                </label>
+                                <div class="input-group mb-2">
+                                    <input type="number" class="form-control" name="frecuenciaCardiaca" placeholder="ej: 72" min="20" max="300"/>
+                                    <span class="input-group-text small">bpm</span>
+                                </div>
+                                <textarea class="form-control form-control-sm" name="notaFrecuenciaCardiaca" rows="2"
+                                          placeholder="Comentario sobre la frecuencia cardíaca..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Temperatura -->
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100">
+                                <label class="form-label fw-semibold small text-secondary">
+                                    <i class="bi bi-thermometer-half text-warning me-1"></i>Temperatura corporal
+                                </label>
+                                <div class="input-group mb-2">
+                                    <input type="number" class="form-control" name="temperatura" placeholder="ej: 36.5" step="0.1" min="30" max="45"/>
+                                    <span class="input-group-text small">°C</span>
+                                </div>
+                                <textarea class="form-control form-control-sm" name="notaTemperatura" rows="2"
+                                          placeholder="Comentario sobre la temperatura..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Glucosa -->
+                        <div class="col-md-6">
+                            <div class="border rounded p-3 h-100">
+                                <label class="form-label fw-semibold small text-secondary">
+                                    <i class="bi bi-droplet text-primary me-1"></i>Glucosa en sangre
+                                </label>
+                                <div class="input-group mb-2">
+                                    <input type="number" class="form-control" name="glucosa" placeholder="ej: 95" min="20" max="600"/>
+                                    <span class="input-group-text small">mg/dL</span>
+                                </div>
+                                <textarea class="form-control form-control-sm" name="notaGlucosa" rows="2"
+                                          placeholder="Comentario sobre la glucosa..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Saturacion oxigeno -->
+                        <div class="col-md-4">
+                            <div class="border rounded p-3 h-100">
+                                <label class="form-label fw-semibold small text-secondary">
+                                    <i class="bi bi-lungs text-info me-1"></i>Saturación de oxígeno
+                                </label>
+                                <div class="input-group mb-2">
+                                    <input type="number" class="form-control" name="saturacionOxigeno" placeholder="ej: 98" min="50" max="100"/>
+                                    <span class="input-group-text small">%</span>
+                                </div>
+                                <textarea class="form-control form-control-sm" name="notaSaturacionOxigeno" rows="2"
+                                          placeholder="Comentario sobre la saturación..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Peso -->
+                        <div class="col-md-4">
+                            <div class="border rounded p-3 h-100">
+                                <label class="form-label fw-semibold small text-secondary">
+                                    <i class="bi bi-person-fill text-secondary me-1"></i>Peso
+                                </label>
+                                <div class="input-group mb-2">
+                                    <input type="number" class="form-control" name="peso" placeholder="ej: 70" step="0.1" min="1" max="300"/>
+                                    <span class="input-group-text small">kg</span>
+                                </div>
+                                <textarea class="form-control form-control-sm" name="notaPeso" rows="2"
+                                          placeholder="Comentario sobre el peso..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Talla -->
+                        <div class="col-md-4">
+                            <div class="border rounded p-3 h-100">
+                                <label class="form-label fw-semibold small text-secondary">
+                                    <i class="bi bi-arrows-vertical text-secondary me-1"></i>Talla
+                                </label>
+                                <div class="input-group mb-2">
+                                    <input type="number" class="form-control" name="talla" placeholder="ej: 170" min="30" max="250"/>
+                                    <span class="input-group-text small">cm</span>
+                                </div>
+                                <textarea class="form-control form-control-sm" name="notaTalla" rows="2"
+                                          placeholder="Comentario sobre la talla..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Observaciones generales -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small text-secondary">
+                                <i class="bi bi-journal-text text-secondary me-1"></i>Observaciones generales de la consulta
+                            </label>
+                            <textarea class="form-control" name="notasGenerales" rows="2"
+                                      placeholder="Observaciones clínicas, síntomas o indicaciones generales..."></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-save me-1"></i>Guardar biométricas
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         HISTORIAL DE CONSULTAS (agrupado por sesión)
+    ============================================================ -->
+    <div class="card">
+        <div class="card-header bg-dark text-white py-2 d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-calendar2-check me-1"></i>Consultas registradas</span>
+            <span class="badge bg-white text-dark" th:text="${sesiones.size()}">0</span>
+        </div>
+        <div class="card-body p-0">
+            <div th:if="${sesiones.empty}" class="text-center text-muted py-5">
+                <i class="bi bi-activity fs-1 d-block mb-2"></i>
+                No hay lecturas registradas en el historial.
+            </div>
+            <div th:unless="${sesiones.empty}" class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Fecha de consulta</th>
+                            <th>Registrado por</th>
+                            <th>Observaciones generales</th>
+                            <th class="text-center">Ver lecturas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="entry, i : ${sesiones}">
+                            <td class="text-muted small" th:text="${i.count}"></td>
+                            <td>
+                                <i class="bi bi-calendar3 text-success me-1"></i>
+                                <span class="fw-medium"
+                                      th:text="${entry.value.fechaRegistro != null ?
+                                          #temporals.format(entry.value.fechaRegistro,'dd/MM/yyyy HH:mm') : '-'}">
+                                </span>
+                            </td>
+                            <td class="small">
+                                <span th:if="${entry.value.medico != null}"
+                                      th:text="${entry.value.medico.nombre}"></span>
+                                <span th:unless="${entry.value.medico != null}" class="text-muted">Sistema</span>
+                            </td>
+                            <td class="small text-muted" th:text="${entry.value.notas ?: '-'}"></td>
+                            <td class="text-center">
+                                <a th:href="@{/historial/sesion/{id}(id=${entry.key}, pacienteId=${paciente?.id})}"
+                                   class="btn btn-outline-success btn-sm">
+                                    <i class="bi bi-eye me-1"></i>Ver lecturas
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</section>
+</body>
+</html>
