@@ -1,2 +1,3 @@
-# consultas_medicas
-proyecto java con Spring Boot
+# consultas_java
+
+Proyecto Java desarrollado con Spring Boot.
